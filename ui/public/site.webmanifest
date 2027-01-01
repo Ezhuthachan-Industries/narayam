@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Paperclip",
-  "short_name": "Paperclip",
-  "description": "AI-powered project management and agent coordination platform",
+  "name": "Narayam",
+  "short_name": "Narayam",
+  "description": "Narayam — Ezhuthachan Industries AI agent orchestration platform",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

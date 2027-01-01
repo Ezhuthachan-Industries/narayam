@@ -89,7 +89,7 @@ export function buildDocumentTitle(breadcrumbs: Breadcrumb[], companyName?: stri
         : title;
     });
   const companyPart = companyName?.trim() ? [companyName.trim()] : [];
-  const parts = [...pageParts, ...companyPart, "Paperclip"];
+  const parts = [...pageParts, ...companyPart, "Narayam"];
   return parts.join(DOCUMENT_TITLE_SEPARATOR);
 }
 

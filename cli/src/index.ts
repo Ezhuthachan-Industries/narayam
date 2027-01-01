@@ -70,18 +70,18 @@ import { isPcBinary } from "./commands/board/client.js";
 
 const program = new Command();
 const DATA_DIR_OPTION_HELP =
-  "Paperclip data directory root (isolates state from ~/.paperclip)";
+  "Narayam data directory root (isolates state from ~/.paperclip)";
 
 program.enablePositionalOptions();
 
 program
-  .name(isPcBinary() ? "pc" : "paperclipai")
-  .description("Paperclip CLI — setup, diagnose, and configure your instance")
+  .name(isPcBinary() ? "pc" : "narayam")
+  .description("Narayam CLI — setup, diagnose, and configure your instance")
   .version(cliVersion);
 
 program
   .command("install")
-  .description("Install Paperclip into a managed per-user CLI store")
+  .description("Install Narayam into a managed per-user CLI store")
   .option("--canary", "Install the npm canary channel")
   .option("--version <version>", "Install an exact published npm version")
   .option("--ref <ref>", "Install a GitHub branch, tag, or commit SHA")
@@ -97,7 +97,7 @@ program
 program
   .command("update")
   .alias("upgrade")
-  .description("Check, update, or roll back the Paperclip CLI")
+  .description("Check, update, or roll back the Narayam CLI")
   .option("--latest", "Switch to the latest stable channel")
   .option("--beta", "Switch to the beta channel")
   .option("--nightly", "Switch to the nightly channel")

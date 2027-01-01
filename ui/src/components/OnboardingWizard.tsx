@@ -2231,7 +2231,7 @@ function OnboardingWizardInner({
         setError(
           nativeConnectionError || (result.status === "fail"
             ? managedRuntime
-              ? "Paperclip couldn't finish connecting this agent. Try connecting again."
+              ? "Narayam couldn't finish connecting this agent. Try connecting again."
               : "The environment test failed. Fix the reported checks before you hire this agent."
             : "No working authentication was found. Fix the reported checks before you hire this agent."),
         );
@@ -2799,7 +2799,7 @@ function OnboardingWizardInner({
                       <p className="pt-2 text-base leading-relaxed text-muted-foreground">
                         <motion.span key={step} {...titleSwapMotion} className="inline-block">
                           {step === 4
-                            ? "Paperclip works with your subscription or API keys."
+                            ? "Narayam works with your subscription or API keys."
                             : `${agentName.trim() || "Your first agent"} is ready to work!`}
                         </motion.span>
                       </p>
