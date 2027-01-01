@@ -1,0 +1,30 @@
+{
+  "name": "@paperclipai/plugin-narayam-harness",
+  "version": "0.1.0",
+  "description": "Google ADK-style Self-Improving Harness system plugin backed by Narayam's Rust Hindsight + G-Memory + GATv2 engine",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./dist/manifest.js"
+  },
+  "paperclipPlugin": {
+    "manifest": "./dist/manifest.js",
+    "worker": "./dist/worker.js"
+  },
+  "scripts": {
+    "prebuild": "pnpm --filter @paperclipai/plugin-sdk ensure-build-deps",
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "typecheck": "pnpm --filter @paperclipai/plugin-sdk ensure-build-deps && tsc --noEmit"
+  },
+  "dependencies": {
+    "@paperclipai/plugin-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.11.0",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  }
+}

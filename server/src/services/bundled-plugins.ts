@@ -113,14 +113,22 @@ export const BUNDLED_PLUGIN_CATALOG: readonly BundledPluginCatalogEntry[] = [
     pluginKey: "paperclip.novita-sandbox-provider",
     relativePath: "sandbox-providers/novita",
   },
+  {
+    key: "narayam-harness",
+    pluginKey: "narayam.plugin-self-improving-harness",
+    relativePath: "plugin-narayam-harness",
+  },
 ];
 
 /**
  * Keys ensured on a self-hosted instance (no managed config present).
- * Exactly the pre-refactor behavior: the kubernetes sandbox provider is
- * auto-installed when its bundle is present, nothing else.
+ * Auto-installs Kubernetes sandbox provider (if present) and Narayam's built-in
+ * Self-Improving Harness system plugin.
  */
-export const SELF_HOSTED_AUTO_INSTALL_KEYS: readonly string[] = ["kubernetes"];
+export const SELF_HOSTED_AUTO_INSTALL_KEYS: readonly string[] = [
+  "kubernetes",
+  "narayam-harness",
+];
 
 export function resolveManagedBundledPluginKeys(
   keys: readonly string[] | null | undefined,
