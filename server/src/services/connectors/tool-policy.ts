@@ -30,15 +30,9 @@ interface ReviewedToolPolicy {
   previousRiskForRefresh?: PreviousRiskForRefresh;
 }
 
-// Provider selection belongs here; authorization, catalog transitions, and
-// operator-selected action policies remain owned by the shared tool service.
-const reviewedPolicies: ReviewedToolPolicy[] = [
-  ...REST_CONNECTORS.map(connector => ({
-    sourceTemplateKey: connector.sourceTemplateKey,
-    quarantineNewEntries: true,
-    classifyRisk: (tool: ToolDescriptor) => connector.tools.some(candidate => candidate.name === tool.name) ? connector.risk(tool.name) : null,
-    matchesConnection: connector.matches,
-  })),
+// Lightweight non-REST policies loaded eagerly; ~150+ REST connectors stay lazy
+// until a `rest_api` connection or unknown template key actually queries them.
+const staticPolicies: ReviewedToolPolicy[] = [
   {
     sourceTemplateKey: "railway",
     quarantineNewEntries: true,
@@ -61,6 +55,27 @@ const reviewedPolicies: ReviewedToolPolicy[] = [
   { sourceTemplateKey: "braintrust", quarantineNewEntries: true, classifyRisk: braintrustRisk },
   { sourceTemplateKey: "okara", quarantineNewEntries: true, classifyRisk: okaraRisk },
 ];
+
+const staticBySource = new Map(staticPolicies.map(policy => [policy.sourceTemplateKey, policy]));
+let restBySource: Map<string, ReviewedToolPolicy> | null = null;
+
+function getRestPoliciesBySource(): Map<string, ReviewedToolPolicy> {
+  if (!restBySource) {
+    restBySource = new Map(
+      REST_CONNECTORS.map(connector => [
+        connector.sourceTemplateKey,
+        {
+          sourceTemplateKey: connector.sourceTemplateKey,
+          quarantineNewEntries: true,
+          classifyRisk: (tool: ToolDescriptor) =>
+            connector.tools.some(candidate => candidate.name === tool.name) ? connector.risk(tool.name) : null,
+          matchesConnection: connector.matches,
+        },
+      ]),
+    );
+  }
+  return restBySource;
+}
 
 /**
  * A reviewed tool list declared in the connector's own definition. This is
@@ -85,8 +100,6 @@ function declaredPolicy(sourceTemplateKey: string | null | undefined): ReviewedT
   };
 }
 
-const bySource = new Map(reviewedPolicies.map(policy => [policy.sourceTemplateKey, policy]));
-
 export function connectorToolPolicy(sourceTemplateKey?: string | null, connection?: ConnectionIdentity): {
   sourceTemplateKey: string | null;
   classifyRisk?: (tool: ToolDescriptor) => ToolRiskLevel | null;
@@ -94,9 +107,15 @@ export function connectorToolPolicy(sourceTemplateKey?: string | null, connectio
   quarantineInitialDiscovery: boolean;
   previousRiskForRefresh?: PreviousRiskForRefresh;
 } {
-  const endpointPolicy = connection && reviewedPolicies.find(candidate => candidate.matchesEndpoint?.(connection));
-  const sourcePolicy = bySource.get(sourceTemplateKey ?? "");
+  const endpointPolicy = connection && staticPolicies.find(candidate => candidate.matchesEndpoint?.(connection));
+  const key = sourceTemplateKey ?? "";
+  const staticPolicy = staticBySource.get(key);
   const declared = declaredPolicy(sourceTemplateKey);
+  const shouldCheckRest =
+    !endpointPolicy &&
+    !staticPolicy &&
+    (connection?.transport === "rest_api" || (key.length > 0 && !declared));
+  const sourcePolicy = staticPolicy ?? (shouldCheckRest ? getRestPoliciesBySource().get(key) : undefined);
   if (!endpointPolicy && sourcePolicy && declared) {
     // An app can pair a reviewed REST adapter with other methods (such as a
     // hosted MCP server) whose tools only its declared review lists. The

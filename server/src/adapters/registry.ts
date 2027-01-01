@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { hasEnvBoundPluginRunnerCredential, pluginRunnerAiConnectionRequiredTestResult } from "../services/plugin-runner-ai-connection.js";
 import { HttpError } from "../errors.js";
 import type { AdapterRuntimeCommandSpec, ServerAdapterModule } from "./types.js";
@@ -48,24 +49,12 @@ import {
   agentConfigurationDoc as codexAgentConfigurationDoc,
   models as codexModels,
 } from "@paperclipai/adapter-codex-local";
-import {
-  execute as cursorExecute,
-  listCursorSkills,
-  syncCursorSkills,
-  testEnvironment as cursorTestEnvironment,
-  sessionCodec as cursorSessionCodec,
-} from "@paperclipai/adapter-cursor-local/server";
+import type * as CursorLocalServer from "@paperclipai/adapter-cursor-local/server";
 import {
   agentConfigurationDoc as cursorAgentConfigurationDoc,
   models as cursorModels,
 } from "@paperclipai/adapter-cursor-local";
-import {
-  execute as cursorCloudExecute,
-  getConfigSchema as getCursorCloudConfigSchema,
-  sessionCodec as cursorCloudSessionCodec,
-  startsNoHostProcess as cursorCloudStartsNoHostProcess,
-  testEnvironment as cursorCloudTestEnvironment,
-} from "@paperclipai/adapter-cursor-cloud/server";
+import type * as CursorCloudServer from "@paperclipai/adapter-cursor-cloud/server";
 import { agentConfigurationDoc as cursorCloudAgentConfigurationDoc } from "@paperclipai/adapter-cursor-cloud";
 import {
   execute as geminiExecute,
@@ -79,26 +68,12 @@ import {
   agentConfigurationDoc as geminiAgentConfigurationDoc,
   models as geminiModels,
 } from "@paperclipai/adapter-gemini-local";
-import {
-  execute as grokExecute,
-  listGrokSkills,
-  syncGrokSkills,
-  testEnvironment as grokTestEnvironment,
-  sessionCodec as grokSessionCodec,
-  GROK_DEVICE_LOGIN_COMMAND,
-  parseGrokDeviceLoginPrompt,
-} from "@paperclipai/adapter-grok-local/server";
+import type * as GrokLocalServer from "@paperclipai/adapter-grok-local/server";
 import {
   agentConfigurationDoc as grokAgentConfigurationDoc,
   models as grokModels,
 } from "@paperclipai/adapter-grok-local";
-import {
-  execute as kimiExecute,
-  listKimiSkills,
-  syncKimiSkills,
-  testEnvironment as kimiTestEnvironment,
-  sessionCodec as kimiSessionCodec,
-} from "@paperclipai/adapter-kimi-local/server";
+import type * as KimiLocalServer from "@paperclipai/adapter-kimi-local/server";
 import {
   agentConfigurationDoc as kimiAgentConfigurationDoc,
   models as kimiModels,
@@ -119,11 +94,7 @@ import {
   agentConfigurationDoc as openCodeAgentConfigurationDoc,
   models as openCodeModels,
 } from "@paperclipai/adapter-opencode-local";
-import {
-  execute as openclawGatewayExecute,
-  startsNoHostProcess as openclawGatewayStartsNoHostProcess,
-  testEnvironment as openclawGatewayTestEnvironment,
-} from "@paperclipai/adapter-openclaw-gateway/server";
+import type * as OpenClawGatewayServer from "@paperclipai/adapter-openclaw-gateway/server";
 import {
   agentConfigurationDoc as openclawGatewayAgentConfigurationDoc,
   models as openclawGatewayModels,
@@ -131,15 +102,29 @@ import {
 import { gatewayAdapterNetwork } from "./gateway-network.js";
 import { listCodexModels, refreshCodexModels } from "./codex-models.js";
 import { listCursorModels } from "./cursor-models.js";
-import {
-  execute as piExecute,
-  listPiSkills,
-  syncPiSkills,
-  testEnvironment as piTestEnvironment,
-  sessionCodec as piSessionCodec,
-  listPiModels,
-} from "@paperclipai/adapter-pi-local/server";
+import type * as PiLocalServer from "@paperclipai/adapter-pi-local/server";
 import { agentConfigurationDoc as piAgentConfigurationDoc } from "@paperclipai/adapter-pi-local";
+
+const requireAdapterServer = createRequire(import.meta.url);
+function lazyServerModule<T>(specifier: string): () => T {
+  let cached: T | undefined;
+  return () => (cached ??= requireAdapterServer(specifier) as T);
+}
+
+const getCursorLocalServer = lazyServerModule<typeof CursorLocalServer>("@paperclipai/adapter-cursor-local/server");
+const getCursorCloudServer = lazyServerModule<typeof CursorCloudServer>("@paperclipai/adapter-cursor-cloud/server");
+const getGrokLocalServer = lazyServerModule<typeof GrokLocalServer>("@paperclipai/adapter-grok-local/server");
+const getKimiLocalServer = lazyServerModule<typeof KimiLocalServer>("@paperclipai/adapter-kimi-local/server");
+const getOpenClawGatewayServer = lazyServerModule<typeof OpenClawGatewayServer>("@paperclipai/adapter-openclaw-gateway/server");
+const getPiLocalServer = lazyServerModule<typeof PiLocalServer>("@paperclipai/adapter-pi-local/server");
+
+function lazySessionCodec(getCodec: () => NonNullable<ServerAdapterModule["sessionCodec"]>): NonNullable<ServerAdapterModule["sessionCodec"]> {
+  return {
+    deserialize: (raw) => getCodec().deserialize(raw),
+    serialize: (params) => getCodec().serialize(params),
+    getDisplayId: (params) => getCodec().getDisplayId?.(params) ?? null,
+  };
+}
 import { BUILTIN_ADAPTER_TYPES } from "./builtin-adapter-types.js";
 import { buildExternalAdapters } from "./plugin-loader.js";
 import { isCloudManagedInstance } from "../services/cloud-instance.js";
@@ -283,9 +268,9 @@ const codexLoginCapability: AdapterLoginCapability = {
 const grokLoginCapability: AdapterLoginCapability = {
   panelMode: "displayed_code",
   timeoutPolicy: "caller_bounded",
-  getCommand: () => GROK_DEVICE_LOGIN_COMMAND,
+  getCommand: () => getGrokLocalServer().GROK_DEVICE_LOGIN_COMMAND,
   parsePrompt: (output) => {
-    const prompt = parseGrokDeviceLoginPrompt(output);
+    const prompt = getGrokLocalServer().parseGrokDeviceLoginPrompt(output);
     return prompt ? { url: prompt.url, code: prompt.code } : null;
   },
 };
@@ -916,11 +901,11 @@ const paperclipRunnerAdapter: ServerAdapterModule = {
 const cursorLocalAdapter: ServerAdapterModule = {
   type: "cursor",
   runtimeToolDelivery: "environment",
-  execute: cursorExecute,
-  testEnvironment: cursorTestEnvironment,
-  listSkills: listCursorSkills, skillListingEnvKeys: ["HOME"],
-  syncSkills: syncCursorSkills,
-  sessionCodec: cursorSessionCodec,
+  execute: (ctx) => getCursorLocalServer().execute(ctx),
+  testEnvironment: (ctx) => getCursorLocalServer().testEnvironment(ctx),
+  listSkills: (ctx) => getCursorLocalServer().listCursorSkills(ctx), skillListingEnvKeys: ["HOME"],
+  syncSkills: (ctx, desiredSkills) => getCursorLocalServer().syncCursorSkills(ctx, desiredSkills),
+  sessionCodec: lazySessionCodec(() => getCursorLocalServer().sessionCodec),
   sessionManagement: getAdapterSessionManagement("cursor") ?? undefined,
   supportsToolRefreshOnResume: true,
   models: cursorModels,
@@ -935,11 +920,11 @@ const cursorLocalAdapter: ServerAdapterModule = {
 
 const cursorCloudAdapter: ServerAdapterModule = {
   type: "cursor_cloud",
-  startsNoHostProcess: cursorCloudStartsNoHostProcess,
+  startsNoHostProcess: true,
   runtimeToolDelivery: "invocation_context",
-  execute: cursorCloudExecute,
-  testEnvironment: cursorCloudTestEnvironment,
-  sessionCodec: cursorCloudSessionCodec,
+  execute: (ctx) => getCursorCloudServer().execute(ctx),
+  testEnvironment: (ctx) => getCursorCloudServer().testEnvironment(ctx),
+  sessionCodec: lazySessionCodec(() => getCursorCloudServer().sessionCodec),
   sessionManagement: getAdapterSessionManagement("cursor_cloud") ?? undefined,
   models: [],
   supportsLocalAgentJwt: false,
@@ -947,7 +932,7 @@ const cursorCloudAdapter: ServerAdapterModule = {
   instructionsPathKey: "instructionsFilePath",
   requiresMaterializedRuntimeSkills: false,
   agentConfigurationDoc: cursorCloudAgentConfigurationDoc,
-  getConfigSchema: getCursorCloudConfigSchema,
+  getConfigSchema: () => getCursorCloudServer().getConfigSchema(),
 };
 
 const geminiLocalAdapter: ServerAdapterModule = {
@@ -982,11 +967,11 @@ const geminiLocalAdapter: ServerAdapterModule = {
 const grokLocalAdapter: ServerAdapterModule = {
   type: "grok_local",
   runtimeToolDelivery: "environment",
-  execute: grokExecute,
-  testEnvironment: grokTestEnvironment,
-  listSkills: listGrokSkills, skillListingEnvKeys: [],
-  syncSkills: syncGrokSkills,
-  sessionCodec: grokSessionCodec,
+  execute: (ctx) => getGrokLocalServer().execute(ctx),
+  testEnvironment: (ctx) => getGrokLocalServer().testEnvironment(ctx),
+  listSkills: (ctx) => getGrokLocalServer().listGrokSkills(ctx), skillListingEnvKeys: [],
+  syncSkills: (ctx, desiredSkills) => getGrokLocalServer().syncGrokSkills(ctx, desiredSkills),
+  sessionCodec: lazySessionCodec(() => getGrokLocalServer().sessionCodec),
   sessionManagement: getAdapterSessionManagement("grok_local") ?? undefined,
   supportsToolRefreshOnResume: true,
   models: grokModels,
@@ -1006,8 +991,8 @@ const grokLocalAdapter: ServerAdapterModule = {
 const kimiLocalAdapter: ServerAdapterModule = {
   type: "kimi_local",
   runtimeToolDelivery: "environment",
-  execute: kimiExecute,
-  testEnvironment: kimiTestEnvironment,
+  execute: (ctx) => getKimiLocalServer().execute(ctx),
+  testEnvironment: (ctx) => getKimiLocalServer().testEnvironment(ctx),
   acp: {
     agentId: "kimi",
     skillsMode: "ephemeral",
@@ -1016,9 +1001,9 @@ const kimiLocalAdapter: ServerAdapterModule = {
       packages: ["@moonshot-ai/kimi-code"],
     },
   },
-  listSkills: listKimiSkills, skillListingEnvKeys: ["KIMI_CODE_HOME", "HOME"],
-  syncSkills: syncKimiSkills,
-  sessionCodec: kimiSessionCodec,
+  listSkills: (ctx) => getKimiLocalServer().listKimiSkills(ctx), skillListingEnvKeys: ["KIMI_CODE_HOME", "HOME"],
+  syncSkills: (ctx, desiredSkills) => getKimiLocalServer().syncKimiSkills(ctx, desiredSkills),
+  sessionCodec: lazySessionCodec(() => getKimiLocalServer().sessionCodec),
   sessionManagement: getAdapterSessionManagement("kimi_local") ?? undefined,
   supportsToolRefreshOnResume: true,
   models: kimiModels,
@@ -1044,11 +1029,11 @@ const hermesLocalAdapter: ServerAdapterModule = {
 
 const openclawGatewayAdapter: ServerAdapterModule = {
   type: "openclaw_gateway",
-  startsNoHostProcess: openclawGatewayStartsNoHostProcess,
+  startsNoHostProcess: true,
   needsNoManagedSandbox: true,
   runtimeToolDelivery: "invocation_context",
-  execute: (ctx) => openclawGatewayExecute(ctx, gatewayAdapterNetwork()),
-  testEnvironment: (ctx) => openclawGatewayTestEnvironment(ctx, gatewayAdapterNetwork()),
+  execute: (ctx) => getOpenClawGatewayServer().execute(ctx, gatewayAdapterNetwork()),
+  testEnvironment: (ctx) => getOpenClawGatewayServer().testEnvironment(ctx, gatewayAdapterNetwork()),
   models: openclawGatewayModels,
   supportsLocalAgentJwt: false,
   supportsInstructionsBundle: false,
@@ -1079,15 +1064,15 @@ const openCodeLocalAdapter: ServerAdapterModule = {
 const piLocalAdapter: ServerAdapterModule = {
   type: "pi_local",
   runtimeToolDelivery: "environment",
-  execute: piExecute,
-  testEnvironment: piTestEnvironment,
-  listSkills: listPiSkills, skillListingEnvKeys: ["HOME"],
-  syncSkills: syncPiSkills,
-  sessionCodec: piSessionCodec,
+  execute: (ctx) => getPiLocalServer().execute(ctx),
+  testEnvironment: (ctx) => getPiLocalServer().testEnvironment(ctx),
+  listSkills: (ctx) => getPiLocalServer().listPiSkills(ctx), skillListingEnvKeys: ["HOME"],
+  syncSkills: (ctx, desiredSkills) => getPiLocalServer().syncPiSkills(ctx, desiredSkills),
+  sessionCodec: lazySessionCodec(() => getPiLocalServer().sessionCodec),
   sessionManagement: getAdapterSessionManagement("pi_local") ?? undefined,
   supportsToolRefreshOnResume: true,
   models: [],
-  listModels: listPiModels,
+  listModels: () => getPiLocalServer().listPiModels(),
   supportsLocalAgentJwt: true,
   supportsInstructionsBundle: true,
   instructionsPathKey: "instructionsFilePath",
@@ -1410,8 +1395,15 @@ export function listServerAdapters(): ServerAdapterModule[] {
  */
 export function listEnabledServerAdapters(disabled: string[]): ServerAdapterModule[] {
   const disabledSet = disabled.length > 0 ? new Set(disabled) : null;
+  const allowEnv = process.env.PAPERCLIP_ENABLED_ADAPTERS?.trim();
+  const allowSet = allowEnv
+    ? new Set(allowEnv.split(",").map((s) => s.trim()).filter(Boolean))
+    : null;
   return Array.from(adaptersByType.values()).filter(
-    (a) => a.type !== headlessAdapter.type && (!disabledSet || !disabledSet.has(a.type)),
+    (a) =>
+      a.type !== headlessAdapter.type &&
+      (!disabledSet || !disabledSet.has(a.type)) &&
+      (!allowSet || allowSet.has(a.type)),
   );
 }
 
