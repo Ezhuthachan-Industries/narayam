@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -426,7 +426,7 @@ interface FormFieldProps {
 }
 
 /**
- * Specialized field for boolean (checkbox) values.
+ * Specialized field for boolean (toggle switch) values.
  */
 const BooleanField = React.memo(({
   id,
@@ -447,13 +447,7 @@ const BooleanField = React.memo(({
   description?: string;
   error?: string;
 }) => (
-  <div className="flex items-start space-x-3 space-y-0">
-    <Checkbox
-      id={id}
-      checked={!!value}
-      onCheckedChange={onChange}
-      disabled={disabled}
-    />
+  <div className="flex items-center justify-between gap-4">
     <div className="grid gap-1.5 leading-none">
       {label && (
         <Label
@@ -471,6 +465,13 @@ const BooleanField = React.memo(({
         <p className="text-xs font-medium text-destructive">{error}</p>
       )}
     </div>
+    <ToggleSwitch
+      id={id}
+      checked={!!value}
+      onCheckedChange={onChange}
+      disabled={disabled}
+      aria-label={label || undefined}
+    />
   </div>
 ));
 

@@ -701,4 +701,47 @@ describe("JsonSchemaForm optional nested objects", () => {
       "/screenshotOptions/viewport/Height": "This field is required",
     });
   });
+
+  it("renders boolean fields as toggle switches and toggles value on click", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const onChange = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <JsonSchemaForm
+          schema={{
+            type: "object",
+            properties: {
+              enableMemoryGraph: {
+                type: "boolean",
+                title: "Memory Graph",
+                description: "Enable local memory graph",
+                default: true,
+              },
+            },
+          }}
+          values={{ enableMemoryGraph: true }}
+          onChange={onChange}
+        />,
+      );
+    });
+
+    const toggle = host.querySelector<HTMLButtonElement>('button[role="switch"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute("aria-checked")).toBe("true");
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+
+    await act(async () => {
+      toggle?.click();
+    });
+
+    expect(onChange).toHaveBeenCalledWith({ enableMemoryGraph: false });
+
+    await act(async () => {
+      root.unmount();
+    });
+    host.remove();
+  });
 });

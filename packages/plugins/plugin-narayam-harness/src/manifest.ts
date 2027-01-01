@@ -95,6 +95,7 @@ const manifest: PaperclipPluginManifestV1 = {
       ollamaModel: {
         type: "string",
         title: "Optional Ollama embedding model (e.g. nomic-embed-text)",
+        default: "nomic-embed-text",
       },
     },
   },
