@@ -60,9 +60,9 @@ export PAPERCLIP_ENABLED_ADAPTERS="opencode_local,gemini_local,paperclip_runner,
 export PAPERCLIP_UI_DEV_MIDDLEWARE=false
 ```
 
-### Using with `nix-config` & `paperclip_config`
+### Using with `nix-config` & `narayam-config`
 
-If you use [`joreb/nix-config`](https://github.com/joreb/nix-config) + [`joreb/paperclip_config`](https://github.com/joreb/paperclip_config), Narayam is wired automatically:
+If you use [`joreb/nix-config`](https://github.com/joreb/nix-config) + [`joreb/narayam-config`](https://github.com/joreb/narayam-config), Narayam is wired automatically:
 
 ```bash
 narayam-up        # Bootstraps and starts Narayam (alias: paperclip-up)
