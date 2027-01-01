@@ -13,7 +13,7 @@ const SKILL_MARKDOWN = readFileSync(
 const manifest: PaperclipPluginManifestV1 = {
   id: PLUGIN_ID,
   apiVersion: 1,
-  version: "0.1.0",
+  version: "0.2.0",
   displayName: "Narayam Self-Improving Harness",
   description:
     "Google ADK-style Self-Improving Harness system plugin: Self-Improvement Memory (SIM), post-mortem reflection, Skill Factory, and pure-Rust GATv2 reranker.",
@@ -33,31 +33,68 @@ const manifest: PaperclipPluginManifestV1 = {
   instanceConfigSchema: {
     type: "object",
     properties: {
+      enableMemoryGraph: {
+        type: "boolean",
+        title: "1. Memory Graph (Hindsight + G-Memory 3-Tier Tools)",
+        description:
+          "Enable memory_recall, memory_retain, memory_link, memory_reflect, memory_feedback, and memory_stats backed by Rust SQLite.",
+        default: true,
+      },
+      enableSelfImprovementMemory: {
+        type: "boolean",
+        title: "2. Self-Improvement Memory / SIM (harness_record_outcome)",
+        description:
+          "Record structured post-mortems (problem, patch, rationale, model, eval outcome) that survive model swaps.",
+        default: true,
+      },
+      enableSkillFactory: {
+        type: "boolean",
+        title: "3. Skill Factory (harness_propose_skill)",
+        description:
+          "Allow agents to generate progressive-disclosure SKILL.md candidates backed by SIM evidence.",
+        default: true,
+      },
+      enableGnnReranker: {
+        type: "boolean",
+        title: "4. Pure-Rust GATv2 GNN Reranker (harness_train_reranker)",
+        description:
+          "Enable zero-PyTorch pure-Rust GATv2 training and subgraph reranking from feedback traces.",
+        default: true,
+      },
+      enableScheduledReflect: {
+        type: "boolean",
+        title: "5. Scheduled Reflection & Optimization Loop (every 6h)",
+        description:
+          "Automatically consolidate Tier 2/3 memories into Tier 1 Insights and retrain GATv2 weights on schedule.",
+        default: true,
+      },
+      autoCaptureEvents: {
+        type: "boolean",
+        title: "6. Auto-Capture Lifecycle Events",
+        description:
+          "Automatically retain done, blocked, and cancelled issue transitions into SIM.",
+        default: true,
+      },
       mcpUrl: {
         type: "string",
-        title: "Narayam Memory HTTP MCP URL",
+        title: "Narayam Memory HTTP MCP URL (optional override)",
         default: "http://127.0.0.1:8787/mcp",
       },
       binaryPath: {
         type: "string",
-        title: "Path to narayam-memory Rust binary",
+        title: "Path to narayam-memory Rust binary (optional override)",
       },
       dbPath: {
         type: "string",
-        title: "Path to SQLite memory graph database",
+        title: "Path to SQLite memory graph database (optional override)",
       },
       gnnWeightsPath: {
         type: "string",
-        title: "Path to pure-Rust GATv2 weights JSON",
+        title: "Path to pure-Rust GATv2 weights JSON (optional override)",
       },
       ollamaModel: {
         type: "string",
         title: "Optional Ollama embedding model (e.g. nomic-embed-text)",
-      },
-      autoCaptureEvents: {
-        type: "boolean",
-        title: "Automatically retain issue/comment completion events in SIM",
-        default: true,
       },
     },
   },

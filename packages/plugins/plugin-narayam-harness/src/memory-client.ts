@@ -11,6 +11,7 @@ export interface NarayamMemoryClientConfig {
   binaryPath: string;
   dbPath: string;
   gnnWeightsPath: string;
+  useGnnWeights: boolean;
   ollamaModel?: string;
   skillsProposalDir: string;
 }
@@ -25,6 +26,7 @@ export function resolveDefaultConfig(overrides?: Partial<NarayamMemoryClientConf
       path.join(home, "Github", "narayam-memory", "target", "release", "narayam-memory"),
     dbPath: overrides?.dbPath?.trim() || path.join(dataDir, "narayam-memory.db"),
     gnnWeightsPath: overrides?.gnnWeightsPath?.trim() || path.join(dataDir, "gatv2_weights.json"),
+    useGnnWeights: overrides?.useGnnWeights !== false,
     ollamaModel: overrides?.ollamaModel?.trim() || undefined,
     skillsProposalDir:
       overrides?.skillsProposalDir?.trim() || path.join(dataDir, "proposed-skills"),
@@ -36,7 +38,7 @@ function baseCliArgs(cfg: NarayamMemoryClientConfig): string[] {
   if (cfg.ollamaModel) {
     args.push("--ollama-model", cfg.ollamaModel);
   }
-  if (fs.existsSync(cfg.gnnWeightsPath)) {
+  if (cfg.useGnnWeights && fs.existsSync(cfg.gnnWeightsPath)) {
     args.push("--gnn-weights", cfg.gnnWeightsPath);
   }
   return args;

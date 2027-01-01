@@ -1,6 +1,6 @@
 {
   "name": "@paperclipai/plugin-narayam-harness",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Google ADK-style Self-Improving Harness system plugin backed by Narayam's Rust Hindsight + G-Memory + GATv2 engine",
   "type": "module",
   "private": true,

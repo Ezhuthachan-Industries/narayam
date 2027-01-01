@@ -16,19 +16,43 @@ import {
 
 type AnyRecord = Record<string, unknown>;
 
-async function loadClientConfig(ctx: PluginContext): Promise<NarayamMemoryClientConfig & { autoCaptureEvents: boolean }> {
+type HarnessRuntimeConfig = NarayamMemoryClientConfig & {
+  enableMemoryGraph: boolean;
+  enableSelfImprovementMemory: boolean;
+  enableSkillFactory: boolean;
+  enableGnnReranker: boolean;
+  enableScheduledReflect: boolean;
+  autoCaptureEvents: boolean;
+};
+
+async function loadClientConfig(ctx: PluginContext): Promise<HarnessRuntimeConfig> {
   const raw = ((await ctx.config.get().catch(() => ({}))) ?? {}) as AnyRecord;
+  const enableGnnReranker = raw.enableGnnReranker !== false;
   const base = resolveDefaultConfig({
     mcpUrl: typeof raw.mcpUrl === "string" ? raw.mcpUrl : undefined,
     binaryPath: typeof raw.binaryPath === "string" ? raw.binaryPath : undefined,
     dbPath: typeof raw.dbPath === "string" ? raw.dbPath : undefined,
     gnnWeightsPath: typeof raw.gnnWeightsPath === "string" ? raw.gnnWeightsPath : undefined,
+    useGnnWeights: enableGnnReranker,
     ollamaModel: typeof raw.ollamaModel === "string" ? raw.ollamaModel : undefined,
   });
   return {
     ...base,
+    enableMemoryGraph: raw.enableMemoryGraph !== false,
+    enableSelfImprovementMemory: raw.enableSelfImprovementMemory !== false,
+    enableSkillFactory: raw.enableSkillFactory !== false,
+    enableGnnReranker,
+    enableScheduledReflect: raw.enableScheduledReflect !== false,
     autoCaptureEvents: raw.autoCaptureEvents !== false,
   };
+}
+
+function disabledResult(setting: string, feature: string): ToolResult {
+  return formatResult({
+    disabled: true,
+    setting,
+    message: `${feature} is disabled in Narayam Self-Improving Harness plugin settings (toggle '${setting}' on to enable).`,
+  });
 }
 
 function resolveNamespace(params: AnyRecord, runCtx: ToolRunContext): string {
@@ -70,6 +94,9 @@ const plugin = definePlugin({
         toolMeta(ctx, toolName),
         async (params: unknown, runCtx: ToolRunContext): Promise<ToolResult> => {
           const cfg = await loadClientConfig(ctx);
+          if (!cfg.enableMemoryGraph) {
+            return disabledResult("enableMemoryGraph", "Memory Graph");
+          }
           const input = { ...((params ?? {}) as AnyRecord) };
           if (toolName !== "memory_link" && toolName !== "memory_feedback" && !input.namespace) {
             input.namespace = resolveNamespace(input, runCtx);
@@ -89,6 +116,9 @@ const plugin = definePlugin({
       toolMeta(ctx, "harness_record_outcome"),
       async (params: unknown, runCtx: ToolRunContext): Promise<ToolResult> => {
         const cfg = await loadClientConfig(ctx);
+        if (!cfg.enableSelfImprovementMemory) {
+          return disabledResult("enableSelfImprovementMemory", "Self-Improvement Memory (SIM)");
+        }
         const input = (params ?? {}) as AnyRecord;
         const namespace = resolveNamespace(input, runCtx);
         const problem = String(input.problem ?? "").trim();
@@ -146,6 +176,9 @@ const plugin = definePlugin({
       toolMeta(ctx, "harness_propose_skill"),
       async (params: unknown, runCtx: ToolRunContext): Promise<ToolResult> => {
         const cfg = await loadClientConfig(ctx);
+        if (!cfg.enableSkillFactory) {
+          return disabledResult("enableSkillFactory", "Skill Factory");
+        }
         const input = (params ?? {}) as AnyRecord;
         const namespace = resolveNamespace(input, runCtx);
         const slug = String(input.slug ?? "").trim();
@@ -191,6 +224,9 @@ const plugin = definePlugin({
       toolMeta(ctx, "harness_train_reranker"),
       async (params: unknown, runCtx: ToolRunContext): Promise<ToolResult> => {
         const cfg = await loadClientConfig(ctx);
+        if (!cfg.enableGnnReranker) {
+          return disabledResult("enableGnnReranker", "Pure-Rust GATv2 GNN Reranker");
+        }
         const input = (params ?? {}) as AnyRecord;
         const report = await runPureRustGnnTraining(cfg, {
           namespace: resolveNamespace(input, runCtx),
@@ -236,21 +272,29 @@ const plugin = definePlugin({
     // 6. Scheduled reflection + pure-Rust GATv2 retraining job
     ctx.jobs.register(REFLECT_JOB_KEY, async () => {
       const cfg = await loadClientConfig(ctx);
-      try {
-        const reflected = await callMemoryTool(cfg, "memory_reflect", {
-          namespace: "default",
-          min_cluster_size: 3,
-          dry_run: false,
-        });
-        ctx.logger.info("narayam-harness reflect completed", { reflected });
-      } catch (err) {
-        ctx.logger.warn(`narayam-harness reflect skipped: ${err instanceof Error ? err.message : String(err)}`);
+      if (!cfg.enableScheduledReflect) {
+        ctx.logger.info("narayam-harness scheduled reflect skipped (disabled in settings)");
+        return;
       }
-      try {
-        const trained = await runPureRustGnnTraining(cfg, { namespace: "default" });
-        ctx.logger.info("narayam-harness pure-Rust GATv2 retrained", { trained });
-      } catch {
-        // Expected until at least 1 labeled feedback trace exists
+      if (cfg.enableMemoryGraph) {
+        try {
+          const reflected = await callMemoryTool(cfg, "memory_reflect", {
+            namespace: "default",
+            min_cluster_size: 3,
+            dry_run: false,
+          });
+          ctx.logger.info("narayam-harness reflect completed", { reflected });
+        } catch (err) {
+          ctx.logger.warn(`narayam-harness reflect skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      if (cfg.enableGnnReranker) {
+        try {
+          const trained = await runPureRustGnnTraining(cfg, { namespace: "default" });
+          ctx.logger.info("narayam-harness pure-Rust GATv2 retrained", { trained });
+        } catch {
+          // Expected until at least 1 labeled feedback trace exists
+        }
       }
     });
 
