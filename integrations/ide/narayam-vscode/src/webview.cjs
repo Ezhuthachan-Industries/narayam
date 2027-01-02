@@ -4,7 +4,7 @@ function getWebviewHtml(webview) {
   const nonce = crypto.randomBytes(16).toString("base64");
   const csp = [
     "default-src 'none'",
-    `style-src ${webview.cspSource} 'nonce-${nonce}'`,
+    `style-src ${webview.cspSource} 'unsafe-inline'`,
     `script-src 'nonce-${nonce}'`,
   ].join("; ");
 
@@ -93,6 +93,17 @@ function getWebviewHtml(webview) {
       border-bottom: 1px solid var(--border);
       max-height: 92px;
       overflow-y: auto;
+    }
+    .agent-select {
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--vscode-dropdown-border, var(--border));
+      background: var(--vscode-dropdown-background, var(--vscode-input-background));
+      color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+      font-family: var(--vscode-font-family);
+      font-size: 12px;
+      outline: none;
     }
     .pill {
       display: inline-flex;
@@ -481,23 +492,46 @@ function getWebviewHtml(webview) {
       pillBar.innerHTML = "";
       if (ctx) {
         const agents = ctx.agents || [];
-        for (const agent of agents) {
-          const targetId = "agent:" + agent.id;
-          const btn = document.createElement("button");
-          btn.className = "pill" + (state.activeTarget === targetId ? " active" : "");
-          btn.title = [agent.title || agent.role, ...(agent.reasons || [])].filter(Boolean).join(" • ");
-          const dotClass = agent.working ? "working" : (agent.status === "running" || agent.status === "idle" ? "" : "idle");
-          btn.innerHTML = '<span class="agent-dot ' + dotClass + '"></span>' + escapeHtml(agent.name);
-          btn.onclick = () => vscode.postMessage({ type: "selectTarget", target: targetId });
-          pillBar.appendChild(btn);
-        }
-        if (ctx.project) {
-          const projBtn = document.createElement("button");
-          projBtn.className = "pill" + (state.activeTarget === "project" ? " active" : "");
-          projBtn.textContent = "Project Chat";
-          projBtn.title = "Shared project chat timeline";
-          projBtn.onclick = () => vscode.postMessage({ type: "selectTarget", target: "project" });
-          pillBar.appendChild(projBtn);
+        if (agents.length > 5) {
+          const select = document.createElement("select");
+          select.className = "agent-select";
+          if (ctx.project) {
+            const opt = document.createElement("option");
+            opt.value = "project";
+            opt.textContent = "Project Chat — " + ctx.project.name;
+            if (state.activeTarget === "project") opt.selected = true;
+            select.appendChild(opt);
+          }
+          for (const agent of agents) {
+            const targetId = "agent:" + agent.id;
+            const opt = document.createElement("option");
+            opt.value = targetId;
+            const badge = agent.working ? "● " : "";
+            opt.textContent = badge + agent.name + " (" + (agent.title || agent.role || "agent") + ")";
+            if (state.activeTarget === targetId) opt.selected = true;
+            select.appendChild(opt);
+          }
+          select.onchange = () => vscode.postMessage({ type: "selectTarget", target: select.value });
+          pillBar.appendChild(select);
+        } else {
+          for (const agent of agents) {
+            const targetId = "agent:" + agent.id;
+            const btn = document.createElement("button");
+            btn.className = "pill" + (state.activeTarget === targetId ? " active" : "");
+            btn.title = [agent.title || agent.role, ...(agent.reasons || [])].filter(Boolean).join(" • ");
+            const dotClass = agent.working ? "working" : (agent.status === "running" || agent.status === "idle" ? "" : "idle");
+            btn.innerHTML = '<span class="agent-dot ' + dotClass + '"></span>' + escapeHtml(agent.name);
+            btn.onclick = () => vscode.postMessage({ type: "selectTarget", target: targetId });
+            pillBar.appendChild(btn);
+          }
+          if (ctx.project) {
+            const projBtn = document.createElement("button");
+            projBtn.className = "pill" + (state.activeTarget === "project" ? " active" : "");
+            projBtn.textContent = "Project Chat";
+            projBtn.title = "Shared project chat timeline";
+            projBtn.onclick = () => vscode.postMessage({ type: "selectTarget", target: "project" });
+            pillBar.appendChild(projBtn);
+          }
         }
       }
 

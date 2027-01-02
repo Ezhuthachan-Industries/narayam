@@ -349,19 +349,26 @@ class NarayamChatViewProvider {
 function activate(context) {
   const provider = new NarayamChatViewProvider(context.extensionUri);
 
+  const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  statusBarItem.text = "$(comment-discussion) Narayam";
+  statusBarItem.tooltip = "Open Narayam Repo Agents Chat Panel";
+  statusBarItem.command = "narayam.openChat";
+  statusBarItem.show();
+
   context.subscriptions.push(
+    statusBarItem,
     vscode.window.registerWebviewViewProvider("narayam.chatView", provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     vscode.commands.registerCommand("narayam.openChat", async () => {
-      await vscode.commands.executeCommand("workbench.view.extension.narayam");
+      await vscode.commands.executeCommand("narayam.chatView.focus");
     }),
     vscode.commands.registerCommand("narayam.askAboutSelection", async () => {
-      await vscode.commands.executeCommand("workbench.view.extension.narayam");
+      await vscode.commands.executeCommand("narayam.chatView.focus");
       provider.attachFromEditor("selection", true);
     }),
     vscode.commands.registerCommand("narayam.attachActiveFile", async () => {
-      await vscode.commands.executeCommand("workbench.view.extension.narayam");
+      await vscode.commands.executeCommand("narayam.chatView.focus");
       provider.attachFromEditor("file", true);
     }),
     vscode.commands.registerCommand("narayam.refreshRepoContext", async () => {
