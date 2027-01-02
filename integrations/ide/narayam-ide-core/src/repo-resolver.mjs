@@ -255,9 +255,22 @@ export function rankRepoAgents({
     }
   }
 
+  const roleBonus = (agent) => {
+    const nameLower = (agent.name || "").toLowerCase();
+    if (nameLower.includes("chief of staff")) return 25;
+    const roleLower = (agent.role || "").toLowerCase();
+    if (roleLower === "cto" || roleLower === "lead") return 20;
+    if (roleLower === "pm" || roleLower === "manager") return 15;
+    if (roleLower === "engineer" || roleLower === "developer") return 10;
+    if (agent.status === "paused") return -20;
+    return 0;
+  };
+
   const all = [...byId.values()].sort((a, b) => {
     if (b.priority !== a.priority) return b.priority - a.priority;
     if (a.working !== b.working) return a.working ? -1 : 1;
+    const bonusDiff = roleBonus(b) - roleBonus(a);
+    if (bonusDiff !== 0) return bonusDiff;
     return a.name.localeCompare(b.name);
   });
 

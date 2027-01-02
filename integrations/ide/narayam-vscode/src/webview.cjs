@@ -4,7 +4,7 @@ function getWebviewHtml(webview) {
   const nonce = crypto.randomBytes(16).toString("base64");
   const csp = [
     "default-src 'none'",
-    `style-src ${webview.cspSource} 'unsafe-inline'`,
+    `style-src ${webview.cspSource} 'nonce-${nonce}'`,
     `script-src 'nonce-${nonce}'`,
   ].join("; ");
 
@@ -25,6 +25,7 @@ function getWebviewHtml(webview) {
       --agent-bg: var(--vscode-editor-background);
     }
     * { box-sizing: border-box; }
+    .hidden { display: none !important; }
     html, body {
       margin: 0;
       padding: 0;
@@ -372,7 +373,7 @@ function getWebviewHtml(webview) {
       </div>
     </div>
 
-    <div id="errorBanner" class="error-banner" style="display:none">
+    <div id="errorBanner" class="error-banner hidden">
       <div id="errorText"></div>
       <div>
         <button id="configBtn" class="btn-secondary">Configure Connection</button>
@@ -382,12 +383,12 @@ function getWebviewHtml(webview) {
 
     <div id="pillBar" class="pill-bar"></div>
 
-    <div id="tasksBar" class="tasks-bar" style="display:none">
+    <div id="tasksBar" class="tasks-bar hidden">
       <button id="tasksToggle" class="tasks-toggle">
         <span id="tasksLabel">Active Repo Tasks (0)</span>
         <span id="tasksCaret">▸</span>
       </button>
-      <div id="tasksList" class="tasks-list" style="display:none"></div>
+      <div id="tasksList" class="tasks-list hidden"></div>
     </div>
 
     <div id="messages" class="messages">
@@ -482,26 +483,25 @@ function getWebviewHtml(webview) {
 
       const errBanner = $("errorBanner");
       if (state.error) {
-        errBanner.style.display = "flex";
+        errBanner.classList.remove("hidden");
         $("errorText").textContent = state.error;
       } else {
-        errBanner.style.display = "none";
+        errBanner.classList.add("hidden");
       }
 
       const pillBar = $("pillBar");
       pillBar.innerHTML = "";
+      let activeAgentName = null;
       if (ctx) {
         const agents = ctx.agents || [];
+        const activeAgent = state.activeTarget?.startsWith("agent:")
+          ? agents.find((a) => "agent:" + a.id === state.activeTarget)
+          : null;
+        activeAgentName = activeAgent ? activeAgent.name : null;
+
         if (agents.length > 5) {
           const select = document.createElement("select");
           select.className = "agent-select";
-          if (ctx.project) {
-            const opt = document.createElement("option");
-            opt.value = "project";
-            opt.textContent = "Project Chat — " + ctx.project.name;
-            if (state.activeTarget === "project") opt.selected = true;
-            select.appendChild(opt);
-          }
           for (const agent of agents) {
             const targetId = "agent:" + agent.id;
             const opt = document.createElement("option");
@@ -509,6 +509,13 @@ function getWebviewHtml(webview) {
             const badge = agent.working ? "● " : "";
             opt.textContent = badge + agent.name + " (" + (agent.title || agent.role || "agent") + ")";
             if (state.activeTarget === targetId) opt.selected = true;
+            select.appendChild(opt);
+          }
+          if (ctx.project) {
+            const opt = document.createElement("option");
+            opt.value = "project";
+            opt.textContent = "Project Notes (People only — no agent reply)";
+            if (state.activeTarget === "project") opt.selected = true;
             select.appendChild(opt);
           }
           select.onchange = () => vscode.postMessage({ type: "selectTarget", target: select.value });
@@ -527,28 +534,41 @@ function getWebviewHtml(webview) {
           if (ctx.project) {
             const projBtn = document.createElement("button");
             projBtn.className = "pill" + (state.activeTarget === "project" ? " active" : "");
-            projBtn.textContent = "Project Chat";
-            projBtn.title = "Shared project chat timeline";
+            projBtn.textContent = "Project Notes";
+            projBtn.title = "Shared project notes (people only — does not wake agents)";
             projBtn.onclick = () => vscode.postMessage({ type: "selectTarget", target: "project" });
             pillBar.appendChild(projBtn);
           }
         }
       }
 
+      const inputEl = $("input");
+      if (state.activeTarget === "project") {
+        inputEl.placeholder = "People-only project notes (does NOT wake agents). Pick an agent above to get a reply.";
+        $("sendBtn").textContent = "Post Note";
+      } else if (activeAgentName) {
+        const projSuffix = ctx?.project ? " in " + ctx.project.name : "";
+        inputEl.placeholder = "Message " + activeAgentName + projSuffix + "… (Enter to send, Shift+Enter for newline)";
+        $("sendBtn").textContent = "Send to " + activeAgentName;
+      } else {
+        inputEl.placeholder = "Select an agent above to discuss this repo…";
+        $("sendBtn").textContent = "Send";
+      }
+
       const tasks = ctx?.tasks || [];
       const tasksBar = $("tasksBar");
       if (tasks.length > 0) {
-        tasksBar.style.display = "block";
+        tasksBar.classList.remove("hidden");
         $("tasksLabel").textContent = "Active Repo Tasks (" + tasks.length + ")";
         $("tasksCaret").textContent = state.tasksExpanded ? "▾" : "▸";
         const tasksList = $("tasksList");
-        tasksList.style.display = state.tasksExpanded ? "flex" : "none";
+        tasksList.classList.toggle("hidden", !state.tasksExpanded);
         tasksList.innerHTML = tasks.map((t) =>
           '<div class="task-item"><span class="task-id">' + escapeHtml(t.identifier || t.status) +
           '</span><span class="task-title">' + escapeHtml(t.title) + "</span></div>"
         ).join("");
       } else {
-        tasksBar.style.display = "none";
+        tasksBar.classList.add("hidden");
       }
 
       const msgEl = $("messages");

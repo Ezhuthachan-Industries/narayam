@@ -43,8 +43,8 @@ function buildAvailableModes(context) {
   if (context.project) {
     modes.push({
       id: "project",
-      name: `Project Chat (${context.project.name})`,
-      description: "Post to the shared Narayam project chat timeline",
+      name: `Project Notes (${context.project.name} — people only)`,
+      description: "Post a people-only note to the project timeline (does not wake agents)",
     });
   }
   if (modes.length === 0) {

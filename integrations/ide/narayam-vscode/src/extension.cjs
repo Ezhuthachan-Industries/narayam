@@ -70,6 +70,8 @@ class NarayamChatViewProvider {
     this.connectionStatus = "connecting";
     this.error = null;
     this.refreshTimer = null;
+    this.replyPollTimer = null;
+    this.lastMessageCount = 0;
   }
 
   resolveWebviewView(webviewView) {
@@ -158,6 +160,33 @@ class NarayamChatViewProvider {
       clearTimeout(this.refreshTimer);
       this.refreshTimer = null;
     }
+    this.stopReplyPolling();
+  }
+
+  stopReplyPolling() {
+    if (this.replyPollTimer) {
+      clearInterval(this.replyPollTimer);
+      this.replyPollTimer = null;
+    }
+  }
+
+  startReplyPolling() {
+    this.stopReplyPolling();
+    let ticks = 0;
+    this.replyPollTimer = setInterval(async () => {
+      ticks += 1;
+      if (ticks > 90 || !this.view) {
+        this.stopReplyPolling();
+        return;
+      }
+      await this.loadHistory();
+      const last = this.messages[this.messages.length - 1];
+      if (last && last.from === "agent" && this.messages.length > this.lastMessageCount) {
+        this.workingText = "";
+        this.stopReplyPolling();
+        this.postState({ sending: false });
+      }
+    }, 2000);
   }
 
   getConfigOptions() {
@@ -276,8 +305,16 @@ class NarayamChatViewProvider {
     }
     try {
       await this.session.sendMessage(target, body);
-      this.workingText = target.startsWith("agent:") ? "Waiting for agent reply…" : "";
       await this.loadHistory();
+      this.lastMessageCount = this.messages.length;
+      if (target.startsWith("agent:")) {
+        this.workingText = "Sent — waiting for agent reply…";
+        this.postState({ sending: false });
+        this.startReplyPolling();
+      } else {
+        this.workingText = "";
+        this.postState({ sending: false });
+      }
     } catch (err) {
       this.error = err?.message || String(err);
       this.postState({ sending: false });
