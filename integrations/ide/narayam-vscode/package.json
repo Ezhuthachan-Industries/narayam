@@ -1,0 +1,142 @@
+{
+  "name": "narayam-vscode",
+  "displayName": "Narayam Repo Agents",
+  "description": "Side panel to discuss your current repository directly with the Narayam AI agent(s) handling it.",
+  "version": "0.1.0",
+  "publisher": "ezhuthachan-industries",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Chat",
+    "AI",
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:narayam.chatView",
+    "onCommand:narayam.openChat",
+    "onCommand:narayam.askAboutSelection"
+  ],
+  "main": "./src/extension.cjs",
+  "scripts": {
+    "bundle": "node ./scripts/bundle.mjs",
+    "package": "node ./scripts/bundle.mjs && npx --yes @vscode/vsce package"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "narayam",
+          "title": "Narayam",
+          "icon": "media/narayam-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "narayam": [
+        {
+          "type": "webview",
+          "id": "narayam.chatView",
+          "name": "Repo Agents",
+          "contextualTitle": "Narayam Repo Agents"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "narayam.openChat",
+        "title": "Focus Repo Agent Chat",
+        "category": "Narayam"
+      },
+      {
+        "command": "narayam.askAboutSelection",
+        "title": "Ask Repo Agent About Selection",
+        "category": "Narayam"
+      },
+      {
+        "command": "narayam.attachActiveFile",
+        "title": "Attach Active File to Chat",
+        "category": "Narayam"
+      },
+      {
+        "command": "narayam.refreshRepoContext",
+        "title": "Refresh Repo & Agents",
+        "category": "Narayam",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "narayam.switchProject",
+        "title": "Select Project Manually",
+        "category": "Narayam",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "narayam.configureConnection",
+        "title": "Configure Server Connection",
+        "category": "Narayam",
+        "icon": "$(gear)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "narayam.refreshRepoContext",
+          "when": "view == narayam.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "narayam.switchProject",
+          "when": "view == narayam.chatView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "narayam.configureConnection",
+          "when": "view == narayam.chatView",
+          "group": "navigation@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "narayam.askAboutSelection",
+          "when": "editorHasSelection",
+          "group": "navigation@100"
+        },
+        {
+          "command": "narayam.attachActiveFile",
+          "group": "navigation@101"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Narayam",
+      "properties": {
+        "narayam.apiUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:3100",
+          "description": "Base URL of your Narayam server (e.g. http://127.0.0.1:3100)."
+        },
+        "narayam.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Optional bearer token / board API key. Leave blank to auto-discover local CLI or local-operator credentials."
+        },
+        "narayam.companyId": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Narayam company ID or issue prefix to scope project discovery."
+        },
+        "narayam.paperclipHome": {
+          "type": "string",
+          "default": "",
+          "description": "Optional PAPERCLIP_HOME / Narayam data directory used to locate local-operator.key and cli-auth.json."
+        },
+        "narayam.autoConnectWebSocket": {
+          "type": "boolean",
+          "default": true,
+          "description": "Maintain a live WebSocket subscription for instant agent replies and status updates."
+        }
+      }
+    }
+  }
+}

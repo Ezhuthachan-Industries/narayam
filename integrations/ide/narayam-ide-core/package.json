@@ -1,0 +1,21 @@
+{
+  "name": "@narayam/ide-core",
+  "version": "0.1.0",
+  "description": "Shared Narayam API client, local auth, repo-to-project/agent resolver, and live discussion session helper for IDE integrations (VS Code, Zed ACP).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./auth": "./src/auth.mjs",
+    "./client": "./src/client.mjs",
+    "./repo-resolver": "./src/repo-resolver.mjs",
+    "./conversation": "./src/conversation.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/core.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

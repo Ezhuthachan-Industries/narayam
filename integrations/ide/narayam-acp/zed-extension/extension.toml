@@ -1,0 +1,12 @@
+id = "narayam-repo-agents"
+name = "Narayam Repo Agents"
+version = "0.1.0"
+schema_version = 1
+authors = ["Ezhuthachan Industries"]
+description = "Discuss the open repository directly with the Narayam AI agent(s) handling it inside Zed's Agent Panel."
+repository = "https://github.com/Ezhuthachan-Industries/narayam"
+
+[agent_servers.narayam]
+name = "Narayam Repo Agents"
+command = "narayam-acp"
+args = []
